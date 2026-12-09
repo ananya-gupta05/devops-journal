@@ -55,3 +55,86 @@ A script on my Mac calls a tool through an AgentCore Gateway over MCP, and the t
 - Break/fix: remove the gateway's Lambda invoke permission. Predict which of tools/list and tools/call breaks.
 - Break/fix: change the tool schema (add add_numbers to the Lambda and tools.json)
 - Cleanup
+
+## Break/Fix #2 - Gateway IAM Permissions [DONE]
+
+### Experiment
+- Retrieved the Gateway execution role through CloudFormation.
+- Inspected its inline and attached IAM policies.
+- Backed up the original inline policy.
+- Removed only the lambda:InvokeFunction statement.
+- Retained the existing S3 permissions.
+
+### Observations
+- MCP tool discovery continued to work.
+- Tool invocation returned an internal error.
+- MCP response contained is_error=True.
+
+### Root Cause
+Gateway lacked permission to invoke the target Lambda.
+Tool discovery and tool execution are independent operations.
+
+### Fix
+- Restored the original IAM policy.
+- Allowed time for IAM propagation.
+- Retested the MCP client successfully.
+
+### Learnings
+- IAM inline policies vs managed policies.
+- IAM policy statements, actions and resources.
+- Retrieving CloudFormation-managed resources using AWS CLI.
+- Backing up and restoring IAM policies.
+- IAM eventual consistency.
+- A successful tools/list request does not guarantee
+  successful tools/call execution.
+
+## Break/Fix #3 - Adding a New MCP Tool [DONE]
+
+### Implementation
+- Added add_numbers logic to lambda_function.py.
+- Defined its input schema in tools.json.
+- Declared a and b as required numeric arguments.
+- Validated Python syntax and JSON structure.
+- Fixed incorrect project-level schema file.
+
+### Deployment Experiment
+1. Updated Lambda independently.
+2. Ran the MCP client before redeploying Gateway.
+3. Only the original two tools were discoverable.
+4. Redeployed the AgentCore project.
+5. All three tools became discoverable.
+6. Called add_numbers with a=2 and b=3.
+7. Successfully received {"sum": 5}.
+
+### Learnings
+- Lambda contains the implementation.
+- Tool schema defines the interface contract.
+- AgentCore Gateway exposes the MCP tool catalogue.
+- Gateway does not automatically discover new Lambda logic.
+- agentcore.json references the external tools.json file.
+- Schema changes require updating the Gateway target.
+- Lambda code and Gateway schema have independent deployments.
+- CDK and CloudFormation manage Gateway infrastructure.
+- MCP tools/list and tools/call serve different purposes.
+
+### Invalid Input Handling (Theory)
+- Omitting b violates the required input schema.
+- Gateway is expected to reject invalid arguments.
+- If the request reaches Lambda, event["b"] raises KeyError.
+- Backend validation provides defence in depth.
+- Invalid-input rejection was discussed but not tested practically.
+
+## MCP Python Client - Additional Learnings
+
+- asyncio and asynchronous execution.
+- Environment variables using os.environ.
+- Optional bearer token authentication.
+- Async context managers.
+- Streamable HTTP transport.
+- MCP ClientSession and initialization.
+- Tool discovery and invocation.
+- JSON serialization and deserialization.
+- Extracting response content using res.content[0].text.
+- Handling MCP error responses.
+- Formatting tool requests and responses.
+
